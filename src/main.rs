@@ -1,5 +1,18 @@
 #![allow(unused_imports)]
-use std::{io::{Read, Write}, net::TcpListener};
+use std::{io::{Read, Write}, net::TcpListener, net::TcpStream};
+
+
+fn handle_messages(stream: &mut TcpStream) {
+    loop {
+        let mut buffer = [0; 1024];
+        let bytes_read = stream.read(&mut buffer);
+        if bytes_read.unwrap() <= 0 {
+            break;
+            
+        }
+        let _ = stream.write("+PONG\r\n".as_bytes());
+    }
+}
 
 fn main() {
     // You can use print statements as follows for debugging, they'll be visible when running tests.
@@ -12,11 +25,7 @@ fn main() {
         match stream {
             Ok(mut _stream) => {
                 println!("accepted new connection");
-                let mut buffer = [0; 1024];
-                let bytes_read = _stream.read(&mut buffer);
-                if bytes_read.unwrap() > 0 {
-                    let _ = _stream.write("+PONG\r\n".as_bytes());
-                }
+                handle_messages(&mut _stream);
             }
             Err(e) => {
                 println!("error: {}", e);
