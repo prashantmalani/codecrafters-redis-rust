@@ -1,5 +1,6 @@
 #![allow(unused_imports)]
 use std::{io::{Read, Write}, net::TcpListener, net::TcpStream};
+use std::thread::JoinHandle;
 
 
 fn handle_messages(stream: &mut TcpStream) {
@@ -20,16 +21,25 @@ fn main() {
 
     
     let listener = TcpListener::bind("127.0.0.1:6379").unwrap();
+
+    let mut thread_handles = Vec::new();
     
     for stream in listener.incoming() {
         match stream {
             Ok(mut _stream) => {
                 println!("accepted new connection");
-                handle_messages(&mut _stream);
+                thread_handles.push(std::thread::spawn(move || {
+                    handle_messages(&mut _stream);
+                }));
             }
             Err(e) => {
                 println!("error: {}", e);
             }
         }
     }
+
+     let _: Vec<()>  = thread_handles
+        .into_iter()
+        .map(|h| h.join().expect("thread panicked"))
+        .collect();
 }
