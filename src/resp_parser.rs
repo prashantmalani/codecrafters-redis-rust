@@ -11,7 +11,6 @@ fn parse_string(input: &str) -> Result<(String, usize), Box<dyn Error>> {
     };
 
     let str_count = caps.get(1).unwrap().as_str().parse::<i32>()?;
-    println!("String count: {}", str_count);
     if str_count == 0 {
         return Ok((String::new(), 6));
     }
@@ -32,12 +31,10 @@ fn parse_array(input: &str) -> Result<Vec<String>, Box<dyn Error>> {
     };
 
     let count = caps.get(1).unwrap().as_str().parse()?;
-    println!("Count: {}", count);
 
     let mut index = caps.get(1).unwrap().end();
-    // Add 4 characters for the CRLF terminator.
-    index += 4;
-    println!("Next index: {}", index);  
+    // Add 2 characters for the CRLF terminator.
+    index += 2;
 
     let mut result_vec = Vec::new();
     for _ in 0..count {
@@ -70,8 +67,9 @@ mod tests {
 
     #[test]
     fn test_parse_array() {
-        let ret = parse("*2\r\n$4\r\nECHO\r\n$3\r\nhey\r\n");
+        let ret = parse_array("*2\r\n$4\r\nECHO\r\n$3\r\nhey\r\n");
         assert!(ret.is_ok());
+        assert_eq!(ret.unwrap(), vec!["ECHO", "hey"]);
     }
 
     #[test]
