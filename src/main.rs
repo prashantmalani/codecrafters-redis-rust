@@ -1,12 +1,15 @@
 #![allow(unused_imports)]
 mod resp_parser;
 mod resp_encoder;
+mod data_store;
 
 use std::{eprintln, io::{Read, Write}, net::{TcpListener, TcpStream}};
 use std::thread::JoinHandle;
 
+use std::sync::{Arc, Mutex};
 
-fn handle_messages(stream: &mut TcpStream) {
+
+fn handle_messages(stream: &mut TcpStream, shared_store: Arc<Mutex<data_store::DataStore>>) {
     loop {
         let mut buffer = [0; 1024];
         let bytes_read = stream.read(&mut buffer);
@@ -23,6 +26,19 @@ fn handle_messages(stream: &mut TcpStream) {
                         // so only use the first argument from the array.
                         ret_buf = resp_encoder::encode_string(input_arr[1].as_str());
                     },
+                    "SET" => {
+                        shared_store.lock().unwrap().store(input_arr[1].to_string(),
+                                                           input_arr[2].to_string());
+                        ret_buf = String::from("+OK\r\n");
+                    }
+                    "GET" => {
+                        if let Some(val) = shared_store.lock().unwrap().get(&input_arr[1].to_string()) {
+                            ret_buf = resp_encoder::encode_string(val);
+                        } else {
+                            ret_buf = String::from("$-1\r\n");
+                        }
+                    }
+                    // Fall through option, currently returns the response for PING.
                     _ => {
                         ret_buf = String::from("+PONG\r\n");
                     }
@@ -42,13 +58,17 @@ fn main() {
     let listener = TcpListener::bind("127.0.0.1:6379").unwrap();
 
     let mut thread_handles = Vec::new();
+
+    let shared_store =
+        Arc::new(Mutex::new(data_store::DataStore::new()));
     
     for stream in listener.incoming() {
         match stream {
             Ok(mut _stream) => {
                 println!("accepted new connection");
+                let store_clone = Arc::clone(&shared_store);
                 thread_handles.push(std::thread::spawn(move || {
-                    handle_messages(&mut _stream);
+                    handle_messages(&mut _stream, store_clone);
                 }));
             }
             Err(e) => {

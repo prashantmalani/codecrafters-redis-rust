@@ -1,6 +1,4 @@
 pub fn encode_string(input_str: &str) -> String {
-    let result_str = String::new();
-
     let len = input_str.len();
     return format!("${}\r\n{}\r\n", len, input_str);
 }
