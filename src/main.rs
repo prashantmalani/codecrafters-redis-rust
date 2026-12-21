@@ -1,7 +1,8 @@
 #![allow(unused_imports)]
 mod resp_parser;
+mod resp_encoder;
 
-use std::{io::{Read, Write}, net::TcpListener, net::TcpStream};
+use std::{eprintln, io::{Read, Write}, net::{TcpListener, TcpStream}};
 use std::thread::JoinHandle;
 
 
@@ -13,7 +14,23 @@ fn handle_messages(stream: &mut TcpStream) {
             break;
             
         }
-        let _ = stream.write("+PONG\r\n".as_bytes());
+        match resp_parser::parse(std::str::from_utf8(&buffer).unwrap()) {
+            Ok(input_arr) => {
+                let ret_buf;
+                match input_arr[0].as_str() {
+                    "ECHO" =>  {
+                        // Right now, we're assuming the return is just a string,
+                        // so only use the first argument from the array.
+                        ret_buf = resp_encoder::encode_string(input_arr[1].as_str());
+                    },
+                    _ => {
+                        ret_buf = String::from("+PONG\r\n");
+                    }
+                }
+                _ = stream.write(ret_buf.as_bytes());
+            }
+            Err(e) => eprintln!("Failed to parse input message: {}", e),
+        }
     }
 }
 
