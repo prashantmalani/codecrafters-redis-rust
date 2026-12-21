@@ -1,4 +1,6 @@
 #![allow(unused_imports)]
+mod resp_parser;
+
 use std::{io::{Read, Write}, net::TcpListener, net::TcpStream};
 use std::thread::JoinHandle;
 
