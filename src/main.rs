@@ -1,86 +1,107 @@
 #![allow(unused_imports)]
-mod resp_parser;
-mod resp_encoder;
 mod data_store;
+mod resp_encoder;
+mod resp_parser;
 
-use std::{eprintln, io::{Read, Write}, net::{TcpListener, TcpStream}};
 use std::thread::JoinHandle;
+use std::{
+    eprintln,
+    io::{Read, Write},
+    net::{TcpListener, TcpStream},
+};
 
 use std::sync::{Arc, Mutex};
 
+struct RedisServer<C: data_store::Clock> {
+    shared_store: Arc<Mutex<data_store::DataStore<C>>>,
+}
 
-fn handle_messages<C: data_store::Clock>(stream: &mut TcpStream, shared_store: Arc<Mutex<data_store::DataStore<C>>>) {
-    loop {
-        let mut buffer = [0; 1024];
-        let bytes_read = stream.read(&mut buffer);
-        if bytes_read.unwrap() <= 0 {
-            break;
-            
+impl<C: data_store::Clock> RedisServer<C> {
+    pub fn new(shared_store: Arc<Mutex<data_store::DataStore<C>>>) -> Self {
+        Self {
+            shared_store: shared_store,
         }
-        match resp_parser::parse(std::str::from_utf8(&buffer).unwrap()) {
-            Ok(input_arr) => {
-                let ret_buf;
-                match input_arr[0].as_str() {
-                    "ECHO" =>  {
-                        // Right now, we're assuming the return is just a string,
-                        // so only use the first argument from the array.
-                        ret_buf = resp_encoder::encode_string(input_arr[1].as_str());
-                    },
-                    "SET" => {
-                        let key = input_arr[1].to_string();
-                        let val = input_arr[2].to_string();
-                        let mut expiry: Option<u64> = None;
-                        if input_arr.len() > 3 {
-                            match input_arr[3].as_str() {
-                                "EX" => expiry = Some(input_arr[4].parse::<u64>().unwrap() * 1000),
-                                "PX" => expiry = Some(input_arr[4].parse::<u64>().unwrap()),
-                                _ => {
-                                    eprintln!("Malformed expiry format, ignoring expiry: {}", input_arr[3..].join(" "))
-                                }
-                            }
-                        }
-                        shared_store.lock().unwrap().store(key, val, expiry);
-                        ret_buf = String::from("+OK\r\n");
-                    }
-                    "GET" => {
-                        if let Some(val) = shared_store.lock().unwrap().get(&input_arr[1].to_string()) {
-                            ret_buf = resp_encoder::encode_string(val);
-                        } else {
-                            ret_buf = String::from("$-1\r\n");
-                        }
-                    }
-                    // Fall through option, currently returns the response for PING.
-                    _ => {
-                        ret_buf = String::from("+PONG\r\n");
-                    }
+    }
+
+    fn handle_set(&mut self, input_arr: Vec<String>) -> String {
+        let key = input_arr[1].to_string();
+        let val = input_arr[2].to_string();
+        let mut expiry: Option<u64> = None;
+        if input_arr.len() > 3 {
+            match input_arr[3].as_str() {
+                "EX" => expiry = Some(input_arr[4].parse::<u64>().unwrap() * 1000),
+                "PX" => expiry = Some(input_arr[4].parse::<u64>().unwrap()),
+                _ => {
+                    eprintln!(
+                        "Malformed expiry format, ignoring expiry: {}",
+                        input_arr[3..].join(" ")
+                    )
                 }
-                _ = stream.write(ret_buf.as_bytes());
             }
-            Err(e) => eprintln!("Failed to parse input message: {}", e),
+        }
+        self.shared_store.lock().unwrap().store(key, val, expiry);
+        return String::from("+OK\r\n");
+    }
+
+    fn handle_get(&mut self, key: &String) -> String {
+        if let Some(val) = self
+            .shared_store
+            .lock()
+            .unwrap()
+            .get(key.as_str())
+        {
+            return resp_encoder::encode_string(val);
+        } else {
+            return String::from("$-1\r\n");
+        }
+    }
+
+    pub fn handle_messages(&mut self, stream: &mut TcpStream) {
+        loop {
+            let mut buffer = [0; 1024];
+            let bytes_read = stream.read(&mut buffer);
+            if bytes_read.unwrap() <= 0 {
+                break;
+            }
+            match resp_parser::parse(std::str::from_utf8(&buffer).unwrap()) {
+                Ok(input_arr) => {
+                    let ret_buf;
+                    match input_arr[0].as_str() {
+                        "ECHO" => {
+                            // Right now, we're assuming the return is just a string,
+                            // so only use the first argument from the array.
+                            ret_buf = resp_encoder::encode_string(input_arr[1].as_str());
+                        }
+                        "SET" => ret_buf = self.handle_set(input_arr),
+                        "GET" => ret_buf = self.handle_get(&input_arr[1].to_string()),
+                        // Fall through option, currently returns the response for PING.
+                        _ => {
+                            ret_buf = String::from("+PONG\r\n");
+                        }
+                    }
+                    _ = stream.write(ret_buf.as_bytes());
+                }
+                Err(e) => eprintln!("Failed to parse input message: {}", e),
+            }
         }
     }
 }
 
 fn main() {
-    // You can use print statements as follows for debugging, they'll be visible when running tests.
-    println!("Logs from your program will appear here!");
-
-    
     let listener = TcpListener::bind("127.0.0.1:6379").unwrap();
 
     let mut thread_handles = Vec::new();
     let clock = data_store::SystemClock;
+    let shared_store = Arc::new(Mutex::new(data_store::DataStore::new(clock)));
 
-    let shared_store =
-        Arc::new(Mutex::new(data_store::DataStore::new(clock)));
-    
     for stream in listener.incoming() {
         match stream {
             Ok(mut _stream) => {
                 println!("accepted new connection");
                 let store_clone = Arc::clone(&shared_store);
+                let mut redis_server = RedisServer::new(store_clone);
                 thread_handles.push(std::thread::spawn(move || {
-                    handle_messages(&mut _stream, store_clone);
+                    redis_server.handle_messages(&mut _stream);
                 }));
             }
             Err(e) => {
@@ -89,7 +110,7 @@ fn main() {
         }
     }
 
-     let _: Vec<()>  = thread_handles
+    let _: Vec<()> = thread_handles
         .into_iter()
         .map(|h| h.join().expect("thread panicked"))
         .collect();
