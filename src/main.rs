@@ -9,7 +9,7 @@ use std::thread::JoinHandle;
 use std::sync::{Arc, Mutex};
 
 
-fn handle_messages(stream: &mut TcpStream, shared_store: Arc<Mutex<data_store::DataStore>>) {
+fn handle_messages<C: data_store::Clock>(stream: &mut TcpStream, shared_store: Arc<Mutex<data_store::DataStore<C>>>) {
     loop {
         let mut buffer = [0; 1024];
         let bytes_read = stream.read(&mut buffer);
@@ -28,7 +28,7 @@ fn handle_messages(stream: &mut TcpStream, shared_store: Arc<Mutex<data_store::D
                     },
                     "SET" => {
                         shared_store.lock().unwrap().store(input_arr[1].to_string(),
-                                                           input_arr[2].to_string());
+                                                           input_arr[2].to_string(), None);
                         ret_buf = String::from("+OK\r\n");
                     }
                     "GET" => {
@@ -58,9 +58,10 @@ fn main() {
     let listener = TcpListener::bind("127.0.0.1:6379").unwrap();
 
     let mut thread_handles = Vec::new();
+    let clock = data_store::SystemClock;
 
     let shared_store =
-        Arc::new(Mutex::new(data_store::DataStore::new()));
+        Arc::new(Mutex::new(data_store::DataStore::new(clock)));
     
     for stream in listener.incoming() {
         match stream {
