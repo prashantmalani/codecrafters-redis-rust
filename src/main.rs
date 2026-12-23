@@ -57,8 +57,12 @@ impl<C: data_store::Clock> RedisServer<C> {
     }
 
     pub fn handle_rpush(&mut self, input: &[String]) -> String {
-        let val = self.shared_store.lock().unwrap().store_list(&input[0], &input[1]);
-        return resp_encoder::encode_integer(val as i64);
+        let key = &input[0];
+        let mut count = 0;
+        for val in &input[1..] {
+            count = self.shared_store.lock().unwrap().store_list(key, val);
+        }
+        return resp_encoder::encode_integer(count as i64);
     }
 
     pub fn handle_messages(&mut self, stream: &mut TcpStream) {
