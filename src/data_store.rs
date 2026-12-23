@@ -113,8 +113,7 @@ impl<C: Clock> DataStore<C> {
 mod tests {
 
     use std::assert_eq;
-
-use super::*;
+    use super::*;
 
     #[test]
     fn test_store_without_expiry() {
