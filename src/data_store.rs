@@ -112,7 +112,7 @@ impl<C: Clock> DataStore<C> {
 #[cfg(test)]
 mod tests {
 
-    use std::assert_eq;
+    use std::assert_eq; 
     use super::*;
 
     #[test]
