@@ -40,6 +40,7 @@ impl Clock for FakeClock {
 
 pub struct DataStore<C: Clock> {
     map: HashMap<String, (String, Option<Instant>)>,
+    list_map: HashMap<String, Vec<String>>,
     c: C,
 }
 
@@ -47,6 +48,7 @@ impl<C: Clock> DataStore<C> {
     pub fn new(clock: C) -> Self {
         Self {
             map: HashMap::new(),
+            list_map: HashMap::new(),
             c: clock,
         }
     }
@@ -75,6 +77,15 @@ impl<C: Clock> DataStore<C> {
         };
         self.map.insert(key, (val, expiry_val));
     }
+
+    pub fn store_list(&mut self, key: String, val: String) -> usize {
+        if let Some(entry_list) = self.list_map.get_mut(&key) {
+            entry_list.push(val);
+        } else {
+            self.list_map.insert(key.clone(), vec![val]);
+        }
+        return self.list_map.get(&key).unwrap().len();
+    }
 }
 
 
@@ -102,5 +113,12 @@ mod tests {
         assert_eq!(*store.get("foo").unwrap(), String::from("bar"));
         fake_clock.advance(Duration::from_millis(20));
         assert!(store.get("foo").is_none());
+    }
+
+    #[test]
+    fn test_store_list() {
+        let fake_clock = FakeClock::new();
+        let mut store = DataStore::new(fake_clock.clone());
+        assert_eq!(store.store_list(String::from("foo"), String::from("bar")), 1);
     }
 }
