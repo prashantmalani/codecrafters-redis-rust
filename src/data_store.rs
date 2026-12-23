@@ -86,13 +86,35 @@ impl<C: Clock> DataStore<C> {
         }
         return self.list_map.get(key).unwrap().len();
     }
+
+    pub fn get_list(&mut self, key: &String, start: usize, stop: &mut usize) -> Option<Vec<String>> {
+        if start > *stop {
+            return None;
+        }
+
+        let Some(list) = self.list_map.get(key) else {
+            return None;
+        };
+
+        if start >= list.len() {
+            return None;
+        }
+
+        if *stop >= list.len() {
+            *stop = list.len() - 1;
+        }
+
+        Some(list[start..=*stop].to_vec())
+    }
 }
 
 
 #[cfg(test)]
 mod tests {
 
-    use super::*;
+    use std::assert_eq;
+
+use super::*;
 
     #[test]
     fn test_store_without_expiry() {
@@ -120,5 +142,31 @@ mod tests {
         let fake_clock = FakeClock::new();
         let mut store = DataStore::new(fake_clock.clone());
         assert_eq!(store.store_list(&String::from("foo"), &String::from("bar")), 1);
+    }
+
+    #[test]
+    fn test_get_list() {
+        let mut store = DataStore::new(FakeClock::new());
+        assert_eq!(store.store_list(&String::from("foo"), &String::from("bar")), 1);
+        assert_eq!(store.store_list(&String::from("foo"), &String::from("bar2")), 2);
+        assert_eq!(store.store_list(&String::from("foo"), &String::from("bar3")), 3);
+        assert_eq!(store.store_list(&String::from("foo"), &String::from("bar4")), 4);
+
+        let mut ret = store.get_list(&String::from("foo"), 0, &mut 2);
+        assert!(ret.is_some());
+        assert_eq!(ret.unwrap(), vec![String::from("bar"), String::from("bar2"), String::from("bar3")]);
+
+        ret = store.get_list(&String::from("foo2"), 0, &mut 2);
+        assert!(ret.is_none());
+
+        ret = store.get_list(&String::from("foo"), 4, &mut 4);
+        assert!(ret.is_none());
+
+        ret = store.get_list(&String::from("foo"), 0, &mut 4);
+        assert!(ret.is_some());
+        assert_eq!(ret.unwrap(), vec![String::from("bar"),
+                                      String::from("bar2"),
+                                      String::from("bar3"),
+                                      String::from("bar4")]);
     }
 }
