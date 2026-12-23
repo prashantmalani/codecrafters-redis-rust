@@ -78,13 +78,13 @@ impl<C: Clock> DataStore<C> {
         self.map.insert(key, (val, expiry_val));
     }
 
-    pub fn store_list(&mut self, key: String, val: String) -> usize {
-        if let Some(entry_list) = self.list_map.get_mut(&key) {
-            entry_list.push(val);
+    pub fn store_list(&mut self, key: &String, val: &String) -> usize {
+        if let Some(entry_list) = self.list_map.get_mut(key) {
+            entry_list.push(val.clone());
         } else {
-            self.list_map.insert(key.clone(), vec![val]);
+            self.list_map.insert(key.clone(), vec![val.clone()]);
         }
-        return self.list_map.get(&key).unwrap().len();
+        return self.list_map.get(key).unwrap().len();
     }
 }
 
@@ -119,6 +119,6 @@ mod tests {
     fn test_store_list() {
         let fake_clock = FakeClock::new();
         let mut store = DataStore::new(fake_clock.clone());
-        assert_eq!(store.store_list(String::from("foo"), String::from("bar")), 1);
+        assert_eq!(store.store_list(&String::from("foo"), &String::from("bar")), 1);
     }
 }
