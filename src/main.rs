@@ -27,8 +27,19 @@ fn handle_messages<C: data_store::Clock>(stream: &mut TcpStream, shared_store: A
                         ret_buf = resp_encoder::encode_string(input_arr[1].as_str());
                     },
                     "SET" => {
-                        shared_store.lock().unwrap().store(input_arr[1].to_string(),
-                                                           input_arr[2].to_string(), None);
+                        let key = input_arr[1].to_string();
+                        let val = input_arr[2].to_string();
+                        let mut expiry: Option<u64> = None;
+                        if input_arr.len() > 3 {
+                            match input_arr[3].as_str() {
+                                "EX" => expiry = Some(input_arr[4].parse::<u64>().unwrap() * 1000),
+                                "PX" => expiry = Some(input_arr[4].parse::<u64>().unwrap()),
+                                _ => {
+                                    eprintln!("Malformed expiry format, ignoring expiry: {}", input_arr[3..].join(" "))
+                                }
+                            }
+                        }
+                        shared_store.lock().unwrap().store(key, val, expiry);
                         ret_buf = String::from("+OK\r\n");
                     }
                     "GET" => {

@@ -38,8 +38,6 @@ impl Clock for FakeClock {
     }
 }
 
-
-
 pub struct DataStore<C: Clock> {
     map: HashMap<String, (String, Option<Instant>)>,
     c: C,
