@@ -87,24 +87,33 @@ impl<C: Clock> DataStore<C> {
         return self.list_map.get(key).unwrap().len();
     }
 
-    pub fn get_list(&mut self, key: &String, start: usize, stop: &mut usize) -> Option<Vec<String>> {
+    pub fn get_list(&mut self, key: &String, mut start: i32, stop: &mut i32) -> Option<Vec<String>> {
+        let list = self.list_map.get(key)?;
+        let len = list.len();
+
+        let normalize = |idx: i32| {
+            if idx >= 0 {
+                return idx;
+            }
+            return (idx + len as i32).clamp(0, len as i32 - 1);
+        };
+
+        start = normalize(start);
+        *stop = normalize(*stop);
+
         if start > *stop {
             return None;
         }
 
-        let Some(list) = self.list_map.get(key) else {
-            return None;
-        };
-
-        if start >= list.len() {
+        if start as usize >= list.len() {
             return None;
         }
 
-        if *stop >= list.len() {
-            *stop = list.len() - 1;
+        if *stop as usize >= list.len() {
+            *stop = list.len() as i32 - 1;
         }
 
-        Some(list[start..=*stop].to_vec())
+        Some(list[start as usize..=*stop as usize].to_vec())
     }
 }
 
@@ -167,5 +176,27 @@ mod tests {
                                       String::from("bar2"),
                                       String::from("bar3"),
                                       String::from("bar4")]);
+    }
+
+    #[test]
+    fn test_get_list_negative_indices() {
+        let mut store = DataStore::new(FakeClock::new());
+        assert_eq!(store.store_list(&String::from("list_key"), &String::from("a")), 1);
+        assert_eq!(store.store_list(&String::from("list_key"), &String::from("b")), 2);
+        assert_eq!(store.store_list(&String::from("list_key"), &String::from("c")), 3);
+        assert_eq!(store.store_list(&String::from("list_key"), &String::from("d")), 4);
+        assert_eq!(store.store_list(&String::from("list_key"), &String::from("e")), 5);
+
+        let mut ret = store.get_list(&String::from("list_key"), -2, &mut -1);
+        assert!(ret.is_some());
+        assert_eq!(ret.unwrap(), vec![String::from("d"), String::from("e")]);
+
+        ret = store.get_list(&String::from("list_key"), 0, &mut -3);
+        assert!(ret.is_some());
+        assert_eq!(ret.unwrap(), vec![String::from("a"), String::from("b"), String::from("c")]);
+
+         ret = store.get_list(&String::from("list_key"), -10, &mut -2);
+        assert!(ret.is_some());
+        assert_eq!(ret.unwrap(), vec![String::from("a"), String::from("b"), String::from("c"), String::from("d")]);
     }
 }

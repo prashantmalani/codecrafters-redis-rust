@@ -70,8 +70,8 @@ impl<C: data_store::Clock> RedisServer<C> {
             return resp_encoder::encode_array(&None);
         }
 
-        let start_index = input[1].parse::<usize>().unwrap();
-        let mut end_index = input[2].parse::<usize>().unwrap();
+        let start_index = input[1].parse::<i32>().unwrap();
+        let mut end_index = input[2].parse::<i32>().unwrap();
 
         let elements = self.shared_store.lock().unwrap()
             .get_list(&input[0], start_index, &mut end_index);
