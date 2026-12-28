@@ -96,11 +96,21 @@ impl<C: data_store::Clock> RedisServer<C> {
         return resp_encoder::encode_integer(0);
     }
 
-    fn handle_lpop(&self, key: &String) -> String {
-        if let Some(val) = self.shared_store.lock().unwrap().list_pop(key) {
-            return resp_encoder::encode_string(&val);
-        }
+    fn handle_lpop(&self, input: &[String]) -> String {
+        let key = &input[0];
+        let num = if input.len() > 1 {
+            input[1].parse::<usize>().unwrap()
+        } else {
+            1
+        };
+        if let Some(val) = self.shared_store.lock().unwrap().list_pop(&key, num) {
+            if val.len() > 1 {
+                return resp_encoder::encode_array(&Some(val));
 
+            } else {
+                return resp_encoder::encode_string(val[0].as_str());
+            }
+        }
         return String::from("$-1\r\n");
     }
 
@@ -124,7 +134,7 @@ impl<C: data_store::Clock> RedisServer<C> {
                         "LPUSH" => self.handle_lpush(&input_arr[1..]),
                         "LRANGE" => self.handle_lrange(&input_arr[1..]),
                         "LLEN" => self.handle_llen(&input_arr[1]),
-                        "LPOP" => self.handle_lpop(&input_arr[1]),
+                        "LPOP" => self.handle_lpop(&input_arr[1..]),
                         // Fall through option, currently returns the response for PING.
                         _ => String::from("+PONG\r\n"),
                     };

@@ -125,12 +125,19 @@ impl<C: Clock> DataStore<C> {
         Some(list[start as usize..=*stop as usize].to_vec())
     }
 
-    pub fn list_pop(&mut self, key: &String) -> Option<String> {
+    pub fn list_pop(&mut self, key: &String, num: usize) -> Option<Vec<String>> {
         let list = self.list_map.get_mut(key)?;
         if list.len() == 0 {
             return None;
         }
-        return Some((*list).remove(0));
+        let mut ret_arr = Vec::<String>::new();
+        for _ in 0..num {
+            ret_arr.push((*list.remove(0).to_string()).to_owned());
+            if list.len() == 0 {
+                break;
+            }
+        }
+        return Some(ret_arr);
 
     }
 
@@ -256,10 +263,13 @@ mod tests {
         assert_eq!(store.store_list_front(&String::from("list_key"), &String::from("b")), 2);
         assert_eq!(store.store_list_front(&String::from("list_key"), &String::from("c")), 3);
         assert_eq!(store.get_list_len(&String::from("list_key")).is_some_and(|x| x == 3), true);
-        assert!(store.list_pop(&String::from("list_key111")).is_none());
-        assert_eq!(store.list_pop(&String::from("list_key")).is_some_and(|x| x ==  String::from("c")), true);
+
+        assert!(store.list_pop(&String::from("list_key111"), 1).is_none());
+
+        assert_eq!(store.list_pop(&String::from("list_key"), 1).is_some_and(|x| x ==  vec![String::from("c")]), true);
         assert_eq!(store.get_list_len(&String::from("list_key")).is_some_and(|x| x == 2), true);
-        assert_eq!(store.list_pop(&String::from("list_key")).is_some_and(|x| x ==  String::from("b")), true);
-        assert_eq!(store.get_list_len(&String::from("list_key")).is_some_and(|x| x == 1), true);
+
+        assert_eq!(store.list_pop(&String::from("list_key"), 2).is_some_and(|x| x ==  vec![String::from("b"), String::from("a")]), true);
+        assert_eq!(store.get_list_len(&String::from("list_key")).is_some_and(|x| x == 0), true);
     }
 }
