@@ -87,6 +87,16 @@ impl<C: Clock> DataStore<C> {
         return self.list_map.get(key).unwrap().len();
     }
 
+    pub fn store_list_front(&mut self, key: &String, val: &String) -> usize {
+        if let Some(entry_list) = self.list_map.get_mut(key) {
+            //entry_list.push(val.clone());
+            entry_list.insert(0, val.clone());
+        } else {
+            self.list_map.insert(key.clone(), vec![val.clone()]);
+        }
+        return self.list_map.get(key).unwrap().len();
+    }
+
     pub fn get_list(&mut self, key: &String, mut start: i32, stop: &mut i32) -> Option<Vec<String>> {
         let list = self.list_map.get(key)?;
         let len = list.len();
@@ -198,5 +208,19 @@ mod tests {
          ret = store.get_list(&String::from("list_key"), -10, &mut -2);
         assert!(ret.is_some());
         assert_eq!(ret.unwrap(), vec![String::from("a"), String::from("b"), String::from("c"), String::from("d")]);
+    }
+
+    #[test]
+    fn test_store_list_front() {
+        let mut store = DataStore::new(FakeClock::new());
+                assert_eq!(store.store_list_front(&String::from("list_key"), &String::from("a")), 1);
+        assert_eq!(store.store_list_front(&String::from("list_key"), &String::from("b")), 2);
+        assert_eq!(store.store_list_front(&String::from("list_key"), &String::from("c")), 3);
+        let ret = store.get_list(&String::from("list_key"), 0, &mut 2);
+        assert!(ret.is_some());
+        assert_eq!(ret.unwrap(), vec![String::from("c"), String::from("b"), String::from("a")]);
+
+
+        // Let's do a get to make sure the list is in the right order.
     }
 }

@@ -65,6 +65,15 @@ impl<C: data_store::Clock> RedisServer<C> {
         return resp_encoder::encode_integer(count as i64);
     }
 
+    fn handle_lpush(&mut self, input: &[String]) -> String {
+        let key = &input[0];
+        let mut count = 0;
+        for val in &input[1..] {
+            count = self.shared_store.lock().unwrap().store_list_front(key, val);
+        }
+        return resp_encoder::encode_integer(count as i64);
+    }
+
     fn handle_lrange(&self, input: &[String]) -> String {
         if input.len() != 3 {
             return resp_encoder::encode_array(&None);
@@ -96,6 +105,7 @@ impl<C: data_store::Clock> RedisServer<C> {
                         "SET" => self.handle_set(input_arr),
                         "GET" => self.handle_get(&input_arr[1].to_string()),
                         "RPUSH" => self.handle_rpush(&input_arr[1..]),
+                        "LPUSH" => self.handle_lpush(&input_arr[1..]),
                         "LRANGE" => self.handle_lrange(&input_arr[1..]),
                         // Fall through option, currently returns the response for PING.
                         _ => String::from("+PONG\r\n"),
