@@ -56,13 +56,27 @@ impl<C: data_store::Clock> RedisServer<C> {
         }
     }
 
-    pub fn handle_rpush(&mut self, input: &[String]) -> String {
+    fn handle_rpush(&mut self, input: &[String]) -> String {
         let key = &input[0];
         let mut count = 0;
         for val in &input[1..] {
             count = self.shared_store.lock().unwrap().store_list(key, val);
         }
         return resp_encoder::encode_integer(count as i64);
+    }
+
+    fn handle_lrange(&self, input: &[String]) -> String {
+        if input.len() != 3 {
+            return resp_encoder::encode_array(&None);
+        }
+
+        let start_index = input[1].parse::<usize>().unwrap();
+        let mut end_index = input[2].parse::<usize>().unwrap();
+
+        let elements = self.shared_store.lock().unwrap()
+            .get_list(&input[0], start_index, &mut end_index);
+
+        return resp_encoder::encode_array(&elements);
     }
 
     pub fn handle_messages(&mut self, stream: &mut TcpStream) {
@@ -82,6 +96,7 @@ impl<C: data_store::Clock> RedisServer<C> {
                         "SET" => self.handle_set(input_arr),
                         "GET" => self.handle_get(&input_arr[1].to_string()),
                         "RPUSH" => self.handle_rpush(&input_arr[1..]),
+                        "LRANGE" => self.handle_lrange(&input_arr[1..]),
                         // Fall through option, currently returns the response for PING.
                         _ => String::from("+PONG\r\n"),
                     };
