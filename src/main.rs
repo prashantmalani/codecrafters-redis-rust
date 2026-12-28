@@ -88,6 +88,14 @@ impl<C: data_store::Clock> RedisServer<C> {
         return resp_encoder::encode_array(&elements);
     }
 
+    fn handle_llen(&self, key: &String) -> String {
+        if let Some(val) = self.shared_store.lock().unwrap().get_list_len(key) {
+            return resp_encoder::encode_integer(val as i64);
+        }
+
+        return resp_encoder::encode_integer(0);
+    }
+
     pub fn handle_messages(&mut self, stream: &mut TcpStream) {
         loop {
             let mut buffer = [0; 1024];
@@ -107,6 +115,7 @@ impl<C: data_store::Clock> RedisServer<C> {
                         "RPUSH" => self.handle_rpush(&input_arr[1..]),
                         "LPUSH" => self.handle_lpush(&input_arr[1..]),
                         "LRANGE" => self.handle_lrange(&input_arr[1..]),
+                        "LLEN" => self.handle_llen(&input_arr[1]),
                         // Fall through option, currently returns the response for PING.
                         _ => String::from("+PONG\r\n"),
                     };

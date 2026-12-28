@@ -125,6 +125,11 @@ impl<C: Clock> DataStore<C> {
 
         Some(list[start as usize..=*stop as usize].to_vec())
     }
+
+    pub fn get_list_len(&mut self, key: &String) -> Option<usize> {
+        let list = self.list_map.get(key)?;
+        Some(list.len())
+    }
 }
 
 
@@ -208,6 +213,18 @@ mod tests {
          ret = store.get_list(&String::from("list_key"), -10, &mut -2);
         assert!(ret.is_some());
         assert_eq!(ret.unwrap(), vec![String::from("a"), String::from("b"), String::from("c"), String::from("d")]);
+    }
+
+    #[test]
+    fn test_get_list_len() {
+        let mut store = DataStore::new(FakeClock::new());
+        assert!(store.get_list_len(&String::from("list_key")).is_none());
+        assert_eq!(store.store_list(&String::from("list_key"), &String::from("a")), 1);
+        assert_eq!(store.store_list(&String::from("list_key"), &String::from("b")), 2);
+        assert_eq!(store.store_list(&String::from("list_key"), &String::from("c")), 3);
+        assert_eq!(store.store_list(&String::from("list_key"), &String::from("d")), 4);
+        assert_eq!(store.store_list(&String::from("list_key"), &String::from("e")), 5);
+        assert_eq!(store.get_list_len(&String::from("list_key")).is_some_and(|x| x == 5), true);
     }
 
     #[test]
