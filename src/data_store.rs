@@ -89,7 +89,6 @@ impl<C: Clock> DataStore<C> {
 
     pub fn store_list_front(&mut self, key: &String, val: &String) -> usize {
         if let Some(entry_list) = self.list_map.get_mut(key) {
-            //entry_list.push(val.clone());
             entry_list.insert(0, val.clone());
         } else {
             self.list_map.insert(key.clone(), vec![val.clone()]);
@@ -124,6 +123,15 @@ impl<C: Clock> DataStore<C> {
         }
 
         Some(list[start as usize..=*stop as usize].to_vec())
+    }
+
+    pub fn list_pop(&mut self, key: &String) -> Option<String> {
+        let list = self.list_map.get_mut(key)?;
+        if list.len() == 0 {
+            return None;
+        }
+        return Some((*list).remove(0));
+
     }
 
     pub fn get_list_len(&mut self, key: &String) -> Option<usize> {
@@ -239,5 +247,19 @@ mod tests {
 
 
         // Let's do a get to make sure the list is in the right order.
+    }
+
+    #[test]
+    fn test_list_pop() {
+        let mut store = DataStore::new(FakeClock::new());
+        assert_eq!(store.store_list_front(&String::from("list_key"), &String::from("a")), 1);
+        assert_eq!(store.store_list_front(&String::from("list_key"), &String::from("b")), 2);
+        assert_eq!(store.store_list_front(&String::from("list_key"), &String::from("c")), 3);
+        assert_eq!(store.get_list_len(&String::from("list_key")).is_some_and(|x| x == 3), true);
+        assert!(store.list_pop(&String::from("list_key111")).is_none());
+        assert_eq!(store.list_pop(&String::from("list_key")).is_some_and(|x| x ==  String::from("c")), true);
+        assert_eq!(store.get_list_len(&String::from("list_key")).is_some_and(|x| x == 2), true);
+        assert_eq!(store.list_pop(&String::from("list_key")).is_some_and(|x| x ==  String::from("b")), true);
+        assert_eq!(store.get_list_len(&String::from("list_key")).is_some_and(|x| x == 1), true);
     }
 }
